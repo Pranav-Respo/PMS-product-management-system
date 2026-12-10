@@ -1,0 +1,120 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+
+enum OrderStatus{
+  APPROVED
+  CANCELLED
+}
+
+model User {
+  id           String        @id @default(uuid()) @db.Uuid
+  name         String        @db.VarChar(100)
+  email        String        @unique @db.VarChar(255)
+  passwordHash String        @db.VarChar(255)
+  createdAt    DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt    DateTime      @updatedAt @db.Timestamptz(6)
+  orders       Order[]
+  userProduct  UserProduct[]
+}
+
+model Merchant {
+  id               String            @id @default(uuid()) @db.Uuid
+  name             String            @db.VarChar(150)
+  email            String            @unique @db.VarChar(255)
+  passwordHash     String            @db.VarChar(255)
+  createdAt        DateTime          @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime          @updatedAt @db.Timestamptz(6)
+  merchnatProducts MerchantProduct[]
+  isActive         Boolean           @default(true)
+  orders           Order[]
+}
+
+model Category {
+  id          String    @id @default(uuid()) @db.Uuid
+  name        String    @unique @db.VarChar(150)
+  description String?   @db.VarChar(555)
+  isActive    Boolean   @default(true)
+  products    Product[] //this is a relation field which means one category can have many products
+}
+
+model Product {
+  id               String   @id @default(uuid()) @db.Uuid
+  name             String   @db.VarChar(150)
+  description      String?  @db.VarChar(555)
+  categoryId       String   @db.Uuid
+  createdAt        DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime @updatedAt @db.Timestamptz(6)
+  isActive         Boolean  @default(true)
+
+  merchnatProducts MerchantProduct[]
+  category         Category          @relation(fields: [categoryId], references: [id])
+  userProduct      UserProduct[]
+
+  @@unique([name, categoryId])
+}
+
+model MerchantProduct {
+  id         String   @id @default(uuid()) @db.Uuid
+  merchantId String   @db.Uuid
+  productId  String   @db.Uuid
+  price      Decimal  @db.Decimal(10, 2)
+  stock      Int      @default(0)
+  createdAt  DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt  DateTime @updatedAt @db.Timestamptz(6)
+  isActive   Boolean  @default(true)
+
+  product    Product     @relation(fields: [productId], references: [id])
+  merchant   Merchant    @relation(fields: [merchantId], references: [id])
+  orderitems OrderItem[]
+
+  //this is because we ar considering as one offer only for a single product
+  @@unique([merchantId, productId])
+}
+
+model Order {
+  id          String        @id @default(uuid()) @db.Uuid
+  userId      String        @db.Uuid
+  status      OrderStatus   @default(APPROVED)
+  totalAmount Decimal       @db.Decimal(10, 2)
+  createdAt   DateTime      @default(now()) @db.Timestamptz(6)
+  updatedAt   DateTime      @updatedAt @db.Timestamptz(6)
+  merchantId  String        @db.Uuid
+
+  orderItems  OrderItem[]
+  user        User        @relation(fields: [userId], references: [id])
+  merchant    Merchant    @relation(fields: [merchantId], references: [id])
+}
+
+model OrderItem {
+  id                String   @id @default(uuid()) @db.Uuid
+  orderId           String   @db.Uuid
+  quantity          Int
+  unitPrice         Decimal  @db.Decimal(10, 2)
+  createdAt         DateTime @default(now()) @db.Timestamptz(6)
+  merchantProductId String   @db.Uuid
+
+  order             Order           @relation(fields: [orderId], references: [id])
+  merchantProduct   MerchantProduct @relation(fields: [merchantProductId], references: [id])
+  
+  @@unique([orderId, merchantProductId])
+}
+
+model UserProduct {
+  userId     String   @db.Uuid
+  productId  String   @db.Uuid
+  quantity   Int      @default(0)
+  acquiredAt DateTime @default(now()) @db.Timestamptz(6)
+
+  product    Product  @relation(fields: [productId], references: [id])
+  user       User     @relation(fields: [userId], references: [id])
+  
+  @@id([userId, productId])
+}

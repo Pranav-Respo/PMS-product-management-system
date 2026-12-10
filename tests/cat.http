@@ -1,37 +1,46 @@
-### simple get request
-
+### Get all products
 GET http://localhost:3000/api/products
 
 
-### post request to create a new product
+### Create a product
 POST http://localhost:3000/api/products
-Content-Type: application/json  
+Content-Type: application/json
 
 {
-  "name": "bmw",
-  "price": 11499,
+  "name": "hundai rexa 3",
+  "price": 17892,
+  "description": "honda car",
+  "stock": 5,
   "category": "Car"
 }
 
-### get product by id
-GET http://localhost:3000/api/products/6e8c2dc8-cd2b-4430-847f-49c527545ab6
+
+### Get a product by ID
+GET http://localhost:3000/api/products/09d11c35-fe06-48bb-9baa-be47cd9e996e
 
 
-### put request to update a product
-PUT http://localhost:3000/api/products/6e8c2dc8-cd2b-4430-847f-49c527545ab6
-Content-Type: application/json  
+### Replace a product (PUT)
+PUT http://localhost:3000/api/products/09d11c35-fe06-48bb-9baa-be47cd9e996e
+Content-Type: application/json
+
 {
-  "name": "Denim tease",
-  "price": 19.99,
-  "category": "Ultra fit jeans"
+  "name": "BMW X5",
+  "price": 12499,
+  "description": "Updated BMW car",
+  "stock": 3,
+  "category": "Car"
 }
 
-### patch request to partially update a product
-PATCH http://localhost:3000/api/products/1
-Content-Type: application/json
-{
-  "price": 14.99
-}   
 
-### delete request to delete a product
-DELETE http://localhost:3000/api/products/1 
+### Partially update a product (PATCH)
+PATCH http://localhost:3000/api/products/6e8c2dc8-cd2b-4430-847f-49c527545ab6
+Content-Type: application/json
+
+{
+  "price": 11999,
+  "stock": 4
+}
+
+
+### Delete a product
+DELETE http://localhost:3000/api/products/6e8c2dc8-cd2b-4430-847f-49c527545ab6
