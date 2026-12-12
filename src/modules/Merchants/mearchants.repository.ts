@@ -8,10 +8,10 @@ export const getMerchants = async () => {
   });
 };
 
-export const findMerchantById = async (id: string) => {
-  return prisma.merchant.findUnique({
+export const findMerchantByEmail = async (email: string) => {
+  return prisma.merchant.findFirst({
     where: {
-      id: id,
+      email,
     },
   });
 };
@@ -43,5 +43,15 @@ export const deactivateMerchant = async (id: string) => {
     data: {
       isActive: false,
     },
+  });
+};
+
+export const updateMerchantPassword = async (
+  id: string,
+  passwordHash: string,
+) => {
+  return prisma.merchant.update({
+    where: { id },
+    data: { passwordHash },
   });
 };

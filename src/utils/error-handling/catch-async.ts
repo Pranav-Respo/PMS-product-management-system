@@ -5,6 +5,7 @@ export const catchAsync = <P = Record<string, string>>(
 ): RequestHandler<P> => {
   return (req, res, next) => {
     Promise.resolve(fn(req, res, next)).catch(next);
+  
   };
 };
 // a breif note about what this fuction is and why it exists

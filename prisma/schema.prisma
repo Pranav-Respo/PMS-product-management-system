@@ -14,6 +14,25 @@ enum OrderStatus{
   CANCELLED
 }
 
+
+enum AccountType {
+  USER
+  MERCHANT
+  ADMIN
+}
+
+model RefreshToken {
+  id          String      @id @default(uuid()) @db.Uuid
+  tokenHash   String      @unique @db.VarChar(255)
+  accountId   String      @db.VarChar(100)
+  accountType AccountType
+  expiresAt   DateTime    @db.Timestamptz(6)
+  revokedAt   DateTime?   @db.Timestamptz(6)
+  createdAt   DateTime    @default(now()) @db.Timestamptz(6)
+
+  @@index([accountId, accountType])
+}
+
 model User {
   id           String        @id @default(uuid()) @db.Uuid
   name         String        @db.VarChar(100)
@@ -21,6 +40,8 @@ model User {
   passwordHash String        @db.VarChar(255)
   createdAt    DateTime      @default(now()) @db.Timestamptz(6)
   updatedAt    DateTime      @updatedAt @db.Timestamptz(6)
+  role         AccountType   @default(USER)
+  isActive     Boolean       @default(true)
   orders       Order[]
   userProduct  UserProduct[]
 }
