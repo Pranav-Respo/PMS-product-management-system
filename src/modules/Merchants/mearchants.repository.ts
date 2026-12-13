@@ -8,8 +8,13 @@ export const getMerchants = async () => {
   });
 };
 
+export const findMerchantById = async (id: string) => {
+  return prisma.merchant.findUnique({
+    where: { id },
+  });
+};
 export const findMerchantByEmail = async (email: string) => {
-  return prisma.merchant.findFirst({
+  return prisma.merchant.findUnique({
     where: {
       email,
     },

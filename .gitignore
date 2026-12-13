@@ -1,10 +1,10 @@
 node_modules/
 .env
+dist/
+*.js
+*.js.map
+*.tsbuildinfo
 tests/
-
-.env
-.env_example
-
 .env
 .env.example
 

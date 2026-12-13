@@ -1,5 +1,35 @@
+
 import prisma from "../../config/database";
-import type { TUpdateUser } from "../users/user.types";
+import type { TUpdateUser } from "./user.types";
+
+// Get all active users
+export const getUsers = async () => {
+  return prisma.user.findMany({
+    where: {
+      isActive: true,
+    },
+  });
+};
+
+// Find user by ID
+export const findUserById = async (id: string) => {
+  return prisma.user.findUnique({
+    where: {
+      id,
+    },
+  });
+};
+
+// Find user by email (used by authentication)
+export const findUserByEmail = async (email: string) => {
+  return prisma.user.findUnique({
+    where: {
+      email,
+    },
+  });
+};
+
+// Create a new user
 export const createUser = async (
   name: string,
   email: string,
@@ -14,26 +44,42 @@ export const createUser = async (
   });
 };
 
-export const findUserByEmail = async (email: string) => {
-  return prisma.user.findUnique({
-    where: {
-      email: email,
-    },
-  });
-};
-
-export const updateUserByEmail = async (email: string, data: TUpdateUser) => {
+// Update user details by ID
+export const updateUserById = async (
+  id: string,
+  data: TUpdateUser,
+) => {
   return prisma.user.update({
-    where: { email },
+    where: {
+      id,
+    },
     data,
   });
 };
 
-export const deactivateUser = async (email: string) => {
+// Deactivate user (soft delete)
+export const deactivateUser = async (id: string) => {
   return prisma.user.update({
-    where: { email },
+    where: {
+      id,
+    },
     data: {
       isActive: false,
+    },
+  });
+};
+
+// Update user password
+export const updateUserPassword = async (
+  id: string,
+  passwordHash: string,
+) => {
+  return prisma.user.update({
+    where: {
+      id,
+    },
+    data: {
+      passwordHash,
     },
   });
 };
