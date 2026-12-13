@@ -5,6 +5,7 @@ import categoryRouter from './modules/categories/category.routes'
 import authRoutes from "./modules/auth/auth.routes";
 import merchantRoutes from "./modules/Merchants/merchant.routes";
 import userRoutes from "./modules/users/user.routes";
+import orderRoutes from "./modules/orders/order.routes";
 
 const app = express();
 app.use(express.json());
@@ -13,6 +14,7 @@ app.use("/api/products",productsRouter);
 app.use("/api/categories",categoryRouter);
 app.use("/api/merchants", merchantRoutes);
 app.use("/api/users", userRoutes);
+app.use("/api/orders", orderRoutes);
 //this should be added in the last after registering all reoutes
 app.use(errorHandler);
 
