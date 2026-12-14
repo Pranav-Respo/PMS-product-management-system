@@ -12,17 +12,99 @@ import {
   cancelExistingOrder,
 } from "./order.services";
 
-// USER: Place an order
+import type { TCreateOrder } from "./order.types";
+
+const isObject = (value: unknown): value is Record<string, unknown> => {
+  return (
+    typeof value === "object" &&
+    value !== null &&
+    !Array.isArray(value)
+  );
+};
+
+const validateCreateOrderBody = (body: unknown): TCreateOrder => {
+  if (!isObject(body)) {
+    throw new AppError("Request body must be a valid object", 400);
+  }
+
+  const allowedFields = ["merchantId", "items"];
+
+  const unexpectedFields = Object.keys(body).filter(
+    (field) => !allowedFields.includes(field),
+  );
+
+  if (unexpectedFields.length > 0) {
+    throw new AppError(
+      `Unexpected fields: ${unexpectedFields.join(", ")}`,
+      400,
+    );
+  }
+
+  if (
+    typeof body.merchantId !== "string" ||
+    !body.merchantId.trim()
+  ) {
+    throw new AppError("A valid merchantId is required", 400);
+  }
+
+  if (!Array.isArray(body.items) || body.items.length === 0) {
+    throw new AppError("At least one order item is required", 400);
+  }
+
+  const items = body.items.map((item: unknown) => {
+    if (!isObject(item)) {
+      throw new AppError("Each order item must be a valid object", 400);
+    }
+
+    const allowedItemFields = ["merchantProductId", "quantity"];
+
+    const unexpectedItemFields = Object.keys(item).filter(
+      (field) => !allowedItemFields.includes(field),
+    );
+
+    if (unexpectedItemFields.length > 0) {
+      throw new AppError(
+        `Unexpected order item fields: ${unexpectedItemFields.join(", ")}`,
+        400,
+      );
+    }
+
+    if (
+      typeof item.merchantProductId !== "string" ||
+      !item.merchantProductId.trim()
+    ) {
+      throw new AppError("A valid merchantProductId is required", 400);
+    }
+
+    if (
+      !Number.isSafeInteger(item.quantity) ||
+      (item.quantity as number) <= 0
+    ) {
+      throw new AppError(
+        "Order item quantity must be a positive integer",
+        400,
+      );
+    }
+
+    return {
+      merchantProductId: item.merchantProductId.trim(),
+      quantity: item.quantity as number,
+    };
+  });
+
+  return {
+    merchantId: body.merchantId.trim(),
+    items,
+  };
+};
+
+// USER: Place an order.
 export const createOrderHandler = catchAsync(
   async (req: Request, res: Response) => {
     const userId = req.account!.accountId;
-    const { merchantId, items } = req.body;
+    const data = validateCreateOrderBody(req.body);
 
-    if (!merchantId || !items) {
-      throw new AppError("Merchant ID and order items are required", 400);
-    }
-
-    const order = await placeOrder(userId, { merchantId, items });
+    const order = await placeOrder(userId, data);
 
     res.status(201).json({
       status: "success",
@@ -31,7 +113,7 @@ export const createOrderHandler = catchAsync(
   },
 );
 
-// ADMIN: Get all orders
+// ADMIN: Get all orders.
 export const getOrdersHandler = catchAsync(
   async (req: Request, res: Response) => {
     const orders = await listOrders();
@@ -44,18 +126,18 @@ export const getOrdersHandler = catchAsync(
   },
 );
 
-// USER / ADMIN: Get order by ID
+// USER / ADMIN: Get order by ID.
 export const getOrderByIdHandler = catchAsync(
   async (req: Request, res: Response) => {
     const { id } = req.params;
 
-    if (typeof id !== "string") {
+    if (typeof id !== "string" || !id.trim()) {
       throw new AppError("Invalid order ID", 400);
     }
 
     const order = await getOrderById(id);
 
-    // Users can only view their own orders
+    // Users can only view their own orders.
     if (
       req.account!.accountType === "USER" &&
       order.userId !== req.account!.accountId
@@ -70,7 +152,7 @@ export const getOrderByIdHandler = catchAsync(
   },
 );
 
-// USER: Get logged-in user's orders
+// USER: Get logged-in user's orders.
 export const getMyOrdersHandler = catchAsync(
   async (req: Request, res: Response) => {
     const userId = req.account!.accountId;
@@ -84,7 +166,7 @@ export const getMyOrdersHandler = catchAsync(
   },
 );
 
-// MERCHANT: Get logged-in merchant's orders
+// MERCHANT: Get logged-in merchant's orders.
 export const getMerchantOrdersHandler = catchAsync(
   async (req: Request, res: Response) => {
     const merchantId = req.account!.accountId;
@@ -98,12 +180,12 @@ export const getMerchantOrdersHandler = catchAsync(
   },
 );
 
-// USER / ADMIN: Cancel order
+// USER / ADMIN: Cancel order.
 export const cancelOrderHandler = catchAsync(
   async (req: Request, res: Response) => {
     const { id } = req.params;
 
-    if (typeof id !== "string") {
+    if (typeof id !== "string" || !id.trim()) {
       throw new AppError("Invalid order ID", 400);
     }
 
@@ -113,11 +195,16 @@ export const cancelOrderHandler = catchAsync(
       throw new AppError("You are not authorized to cancel orders", 403);
     }
 
-    await cancelExistingOrder(id, accountId, accountType);
+    const cancelledOrder = await cancelExistingOrder(
+      id,
+      accountId,
+      accountType,
+    );
 
     res.status(200).json({
       status: "success",
       message: "Order cancelled successfully",
+      data: cancelledOrder,
     });
   },
 );

@@ -13,23 +13,16 @@ import { authorize } from "../../middlewares/authorize";
 import { AccountType } from "../../generated/prisma/client";
 
 const router = Router();
+
 router.use(authenticate);
 
 const adminOnly = [AccountType.ADMIN];
 const merchantOnly = [AccountType.MERCHANT];
-const adminAndMerchant = [AccountType.ADMIN, AccountType.MERCHANT];
 
 // Admin-only routes
 router.get("/", authorize(...adminOnly), getMerchantsHandler);
+router.get("/:id", authorize(...adminOnly), getMerchantByIdHandler);
 router.delete("/:id", authorize(...adminOnly), deleteMerchantHandler);
-
-// Admin and Merchant can access a merchant by ID.
-// Ownership must be checked in the handler/service for merchants.
-router.get(
-  "/:id",
-  authorize(...adminAndMerchant),
-  getMerchantByIdHandler,
-);
 
 // Merchant self-service routes
 router.get("/me", authorize(...merchantOnly), getMyMerchantHandler);
@@ -41,3 +34,9 @@ router.patch(
 );
 
 export default router;
+
+//changes did:
+// 1. Removed adminAndMerchant.
+// 2. Made GET /:id admin-only.
+// 3. Kept merchant self-service routes restricted to merchants.
+// 4. Kept merchant deactivation admin-only.

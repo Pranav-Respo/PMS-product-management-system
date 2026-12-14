@@ -1,4 +1,3 @@
-
 import { Request, Response } from "express";
 import { catchAsync } from "../../utils/error-handling/catch-async";
 import {
@@ -24,13 +23,15 @@ export const getMerchantsHandler = catchAsync(
 
 export const getMerchantByIdHandler = catchAsync(
   async (req: Request, res: Response) => {
-    const { id } =  req.params;
-    if(typeof id !== "string") throw new AppError("Invalid merchant ID",400);
+    const { id } = req.params;
+    if (typeof id !== "string") {
+      throw new AppError("Invalid merchant ID", 400);
+    }
     const merchant = await getMerchantById(id);
-
+    const { passwordHash, ...merchantData } = merchant;
     res.status(200).json({
       status: "success",
-      data: merchant,
+      data: merchantData,
     });
   },
 );
@@ -57,13 +58,24 @@ export const createMerchantHandler = catchAsync(
 export const updateMerchantHandler = catchAsync(
   async (req: Request, res: Response) => {
     const { id } = req.params;
-    if(typeof id !== "string") throw new AppError("Invalid merchant ID",400);
-    const data = req.body;
+    if (typeof id !== "string") throw new AppError("Invalid merchant ID", 400);
+    const { name, email } = req.body;
 
-    if (!data.name && !data.email) {
+    if (name === undefined && email === undefined) {
       throw new AppError("Provide name or email to update", 400);
     }
 
+    if (
+      (name !== undefined && (typeof name !== "string" || !name.trim())) ||
+      (email !== undefined && (typeof email !== "string" || !email.trim()))
+    ) {
+      throw new AppError("Name and email must be non-empty strings", 400);
+    }
+
+    const data = {
+      ...(name !== undefined && { name: name.trim() }),
+      ...(email !== undefined && { email: email.trim() }),
+    };
     const merchant = await updateExistingMerchant(id, data);
 
     const { passwordHash, ...merchantData } = merchant;
@@ -78,7 +90,7 @@ export const updateMerchantHandler = catchAsync(
 export const updateMerchantPasswordHandler = catchAsync(
   async (req: Request, res: Response) => {
     const { id } = req.params;
-    if(typeof id !== "string") throw new AppError("Invalid merchant ID",400);
+    if (typeof id !== "string") throw new AppError("Invalid merchant ID", 400);
     const { oldPassword, newPassword } = req.body;
 
     if (!oldPassword || !newPassword) {
@@ -97,7 +109,7 @@ export const updateMerchantPasswordHandler = catchAsync(
 export const deleteMerchantHandler = catchAsync(
   async (req: Request, res: Response) => {
     const { id } = req.params;
-    if(typeof id !== "string") throw new AppError("Invalid merchant ID",400);
+    if (typeof id !== "string") throw new AppError("Invalid merchant ID", 400);
     await deleteMerchant(id);
     res.status(200).json({
       status: "success",
@@ -123,11 +135,23 @@ export const getMyMerchantHandler = catchAsync(
 export const updateMyMerchantHandler = catchAsync(
   async (req: Request, res: Response) => {
     const merchantId = req.account!.accountId;
-    const data = req.body;
+    const { name, email } = req.body;
 
-    if (!data.name && !data.email) {
+    if (name === undefined && email === undefined) {
       throw new AppError("Provide name or email to update", 400);
     }
+
+    if (
+      (name !== undefined && (typeof name !== "string" || !name.trim())) ||
+      (email !== undefined && (typeof email !== "string" || !email.trim()))
+    ) {
+      throw new AppError("Name and email must be non-empty strings", 400);
+    }
+
+    const data = {
+      ...(name !== undefined && { name: name.trim() }),
+      ...(email !== undefined && { email: email.trim() }),
+    };
 
     const merchant = await updateExistingMerchant(merchantId, data);
 
@@ -149,11 +173,7 @@ export const updateMyMerchantPasswordHandler = catchAsync(
       throw new AppError("Old and new passwords are required", 400);
     }
 
-    await updateExistingMerchantPassword(
-      merchantId,
-      oldPassword,
-      newPassword,
-    );
+    await updateExistingMerchantPassword(merchantId, oldPassword, newPassword);
 
     res.status(200).json({
       status: "success",

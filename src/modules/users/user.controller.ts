@@ -9,6 +9,7 @@ import {
   updateExistingUser,
   updateExistingUserPassword,
   deactivateExistingUser,
+  listMyUserProducts,
 } from "./user.services";
 
 // Get logged-in user's profile
@@ -93,7 +94,7 @@ export const getUsersHandler = catchAsync(
   async (req: Request, res: Response) => {
     const users = await listUsers();
 
-    const safeUsers = users.map(({ passwordHash, ...user }) => user);
+    const safeUsers = users;
 
     res.status(200).json({
       status: "success",
@@ -137,6 +138,21 @@ export const deactivateUserHandler = catchAsync(
     res.status(200).json({
       status: "success",
       message: "User deactivated successfully",
+    });
+  },
+);
+
+// Get logged-in user's acquired products.
+export const getMyUserProductsHandler = catchAsync(
+  async (req: Request, res: Response) => {
+    const userId = req.account!.accountId;
+
+    const products = await listMyUserProducts(userId);
+
+    res.status(200).json({
+      status: "success",
+      results: products.length,
+      data: products,
     });
   },
 );

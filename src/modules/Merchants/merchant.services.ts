@@ -38,13 +38,32 @@ export const makeNewMerchant = async (
   return createMerchant(name, email, passwordHash);
 };
 
+// export const updateExistingMerchant = async (
+//   id: string,
+//   data: TUpdateMerchantData,
+// ) => {
+//   const existingMerchant = await getMerchantById(id);
+//   return updateMerchant(id, data);
+// };
+
+
 export const updateExistingMerchant = async (
   id: string,
   data: TUpdateMerchantData,
 ) => {
   const existingMerchant = await getMerchantById(id);
+
+  if (data.email && data.email !== existingMerchant.email) {
+    const merchantWithEmail = await findMerchantByEmail(data.email);
+
+    if (merchantWithEmail) {
+      throw new AppError("Email is already registered", 409);
+    }
+  }
+
   return updateMerchant(id, data);
 };
+
 
 export const updateExistingMerchantPassword = async (
   id: string,

@@ -6,6 +6,7 @@ import {
   updateUserById,
   deactivateUser,
   updateUserPassword,
+  getUserProducts,
 } from "./user.repository";
 
 import type { TUpdateUser } from "./user.types";
@@ -76,4 +77,13 @@ export const deactivateExistingUser = async (id: string) => {
   await getUserById(id);
 
   return deactivateUser(id);
+};
+
+
+// Get products acquired by the logged-in user.
+export const listMyUserProducts = async (userId: string) => {
+  // Ensure the user account exists and is active.
+  await getUserById(userId);
+
+  return getUserProducts(userId);
 };

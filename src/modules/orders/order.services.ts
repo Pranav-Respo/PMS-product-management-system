@@ -1,6 +1,8 @@
 
 import { Prisma } from "../../generated/prisma/client";
+
 import {
+  findActiveMerchant,
   findMerchantProducts,
   createOrder,
   getOrders,
@@ -13,54 +15,86 @@ import {
 import type { TCreateOrder } from "./order.types";
 import { AppError } from "../../utils/error-handling/app-error";
 
-// Create a new order
 export const placeOrder = async (
   userId: string,
   data: TCreateOrder,
 ) => {
-  const { merchantId, items } = data;
-
-  if (!merchantId || !Array.isArray(items) || items.length === 0) {
+  if (
+    !data ||
+    typeof data !== "object" ||
+    typeof data.merchantId !== "string" ||
+    !data.merchantId.trim() ||
+    !Array.isArray(data.items) ||
+    data.items.length === 0
+  ) {
     throw new AppError("Merchant ID and order items are required", 400);
   }
 
-  // Validate each item
-  for (const item of items) {
+  const merchantId = data.merchantId.trim();
+
+  for (const item of data.items) {
+    if (
+      !item ||
+      typeof item !== "object" ||
+      Array.isArray(item)
+    ) {
+      throw new AppError("Each order item must be a valid object", 400);
+    }
+
+    const itemFields = Object.keys(item);
+
+    if (
+      itemFields.some(
+        (field) => !["merchantProductId", "quantity"].includes(field),
+      )
+    ) {
+      throw new AppError("Unexpected fields in an order item", 400);
+    }
+
     if (
       typeof item.merchantProductId !== "string" ||
-      !Number.isInteger(item.quantity) ||
+      !item.merchantProductId.trim() ||
+      !Number.isSafeInteger(item.quantity) ||
       item.quantity <= 0
     ) {
       throw new AppError("Invalid order item or quantity", 400);
     }
   }
 
-  // Reject duplicate merchant-product entries
-  const productIds = items.map((item) => item.merchantProductId);
+  const merchant = await findActiveMerchant(merchantId);
 
-  if (new Set(productIds).size !== productIds.length) {
-    throw new AppError("Duplicate products are not allowed in an order", 400);
+  if (!merchant) {
+    throw new AppError("Active merchant not found", 404);
   }
 
-  // Fetch product offers from database
+  const productIds = data.items.map(
+    (item) => item.merchantProductId.trim(),
+  );
+
+  if (new Set(productIds).size !== productIds.length) {
+    throw new AppError(
+      "Duplicate products are not allowed in an order",
+      400,
+    );
+  }
+
   const merchantProducts = await findMerchantProducts(
     merchantId,
     productIds,
   );
 
-  if (merchantProducts.length !== items.length) {
+  if (merchantProducts.length !== data.items.length) {
     throw new AppError(
       "One or more products are unavailable for this merchant",
       404,
     );
   }
 
-  // Calculate total using database prices
   let totalAmount = new Prisma.Decimal(0);
 
-  const orderItems = items.map((item) => {
+  const orderItems = data.items.map((item) => {
     const merchantProduct = merchantProducts.find(
-      (product) => product.id === item.merchantProductId,
+      (product) => product.id === item.merchantProductId.trim(),
     );
 
     if (!merchantProduct) {
@@ -70,7 +104,7 @@ export const placeOrder = async (
     if (merchantProduct.stock < item.quantity) {
       throw new AppError(
         `Insufficient stock for product ${merchantProduct.productId}`,
-        400,
+        409,
       );
     }
 
@@ -81,33 +115,24 @@ export const placeOrder = async (
     );
 
     return {
-      merchantProductId: item.merchantProductId,
+      merchantProductId: merchantProduct.id,
       quantity: item.quantity,
       unitPrice,
     };
   });
 
-  try {
-    return await createOrder(
-      userId,
-      merchantId,
-      totalAmount,
-      orderItems,
-    );
-  } catch (error) {
-    if (error instanceof Error) {
-      throw new AppError(error.message, 409);
-    }
-    throw error;
-  }
+  return createOrder(
+    userId,
+    merchantId,
+    totalAmount,
+    orderItems,
+  );
 };
 
-// Get all orders (Admin)
 export const listOrders = async () => {
   return getOrders();
 };
 
-// Get order by ID
 export const getOrderById = async (id: string) => {
   const order = await findOrderById(id);
 
@@ -118,17 +143,14 @@ export const getOrderById = async (id: string) => {
   return order;
 };
 
-// Get user's own orders
 export const listUserOrders = async (userId: string) => {
   return getUserOrders(userId);
 };
 
-// Get merchant's own orders
 export const listMerchantOrders = async (merchantId: string) => {
   return getMerchantOrders(merchantId);
 };
 
-// Cancel order
 export const cancelExistingOrder = async (
   orderId: string,
   accountId: string,
@@ -136,7 +158,8 @@ export const cancelExistingOrder = async (
 ) => {
   const order = await getOrderById(orderId);
 
-  // Users can cancel only their own orders
+  // Users can cancel only their own orders.
+  // Admins can cancel any order.
   if (accountType === "USER" && order.userId !== accountId) {
     throw new AppError("You are not authorized to cancel this order", 403);
   }
@@ -145,12 +168,5 @@ export const cancelExistingOrder = async (
     throw new AppError("Order is already cancelled", 409);
   }
 
-  try {
-    return await cancelOrder(orderId);
-  } catch (error) {
-    if (error instanceof Error) {
-      throw new AppError(error.message, 409);
-    }
-    throw error;
-  }
+  return cancelOrder(orderId);
 };

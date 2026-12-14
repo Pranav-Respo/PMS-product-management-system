@@ -6,6 +6,7 @@ import {
   getUsersHandler,
   getUserByIdHandler,
   deactivateUserHandler,
+  getMyUserProductsHandler,
 } from "./user.controller";
 import { authenticate } from "../../middlewares/authenticate";
 import { authorize } from "../../middlewares/authorize";
@@ -36,6 +37,12 @@ router.patch(
   "/:id/status",
   authorize(...adminOnly),
   deactivateUserHandler,
+);
+
+router.get(
+  "/me/products",
+  authorize(...userOnly),
+  getMyUserProductsHandler,
 );
 
 export default router;

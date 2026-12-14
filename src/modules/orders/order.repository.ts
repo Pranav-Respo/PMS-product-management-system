@@ -1,18 +1,36 @@
 
 import prisma from "../../config/database";
 import type { Prisma } from "../../generated/prisma/client";
-import type { OrderStatus } from "../../generated/prisma/client";
+import { AppError } from "../../utils/error-handling/app-error";
 
-// Get merchant-product offers
+// Find an active merchant.
+export const findActiveMerchant = async (merchantId: string) => {
+  return prisma.merchant.findFirst({
+    where: {
+      id: merchantId,
+      isActive: true,
+    },
+    select: {
+      id: true,
+    },
+  });
+};
+
+// Find active offers belonging to an active merchant.
 export const findMerchantProducts = async (
   merchantId: string,
   merchantProductIds: string[],
 ) => {
   return prisma.merchantProduct.findMany({
     where: {
-      id: { in: merchantProductIds },
+      id: {
+        in: merchantProductIds,
+      },
       merchantId,
       isActive: true,
+      merchant: {
+        isActive: true,
+      },
       product: {
         isActive: true,
         category: {
@@ -23,7 +41,8 @@ export const findMerchantProducts = async (
   });
 };
 
-// Create order and its items
+// Create an order, deduct stock and update UserProduct quantities.
+// All operations are committed together or rolled back together.
 export const createOrder = async (
   userId: string,
   merchantId: string,
@@ -35,26 +54,57 @@ export const createOrder = async (
   }[],
 ) => {
   return prisma.$transaction(async (tx) => {
-    // Deduct stock for every item
+    // Recheck merchant status inside the transaction.
+    const merchant = await tx.merchant.findFirst({
+      where: {
+        id: merchantId,
+        isActive: true,
+      },
+      select: {
+        id: true,
+      },
+    });
+
+    if (!merchant) {
+      throw new AppError("Active merchant not found", 404);
+    }
+
+    // Deduct stock conditionally to prevent overselling.
     for (const item of items) {
       const result = await tx.merchantProduct.updateMany({
         where: {
           id: item.merchantProductId,
           merchantId,
           isActive: true,
-          stock: { gte: item.quantity },
+          merchant: {
+            isActive: true,
+          },
+          product: {
+            isActive: true,
+            category: {
+              isActive: true,
+            },
+          },
+          stock: {
+            gte: item.quantity,
+          },
         },
         data: {
-          stock: { decrement: item.quantity },
+          stock: {
+            decrement: item.quantity,
+          },
         },
       });
 
       if (result.count !== 1) {
-        throw new Error("Insufficient stock or product unavailable");
+        throw new AppError(
+          "Insufficient stock or product is no longer available",
+          409,
+        );
       }
     }
 
-    // Create order and order items
+    // Create the order and its items.
     const order = await tx.order.create({
       data: {
         userId,
@@ -74,11 +124,15 @@ export const createOrder = async (
       },
     });
 
-    // Update user's acquired product quantities
+    // Update the user's acquired product quantities.
     for (const item of items) {
       const merchantProduct = await tx.merchantProduct.findUniqueOrThrow({
-        where: { id: item.merchantProductId },
-        select: { productId: true },
+        where: {
+          id: item.merchantProductId,
+        },
+        select: {
+          productId: true,
+        },
       });
 
       await tx.userProduct.upsert({
@@ -94,7 +148,9 @@ export const createOrder = async (
           quantity: item.quantity,
         },
         update: {
-          quantity: { increment: item.quantity },
+          quantity: {
+            increment: item.quantity,
+          },
           acquiredAt: new Date(),
         },
       });
@@ -104,16 +160,24 @@ export const createOrder = async (
   });
 };
 
-// Get all orders
+// Get all orders.
 export const getOrders = async () => {
   return prisma.order.findMany({
     include: {
       orderItems: true,
       merchant: {
-        select: { id: true, name: true, email: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
       },
       user: {
-        select: { id: true, name: true, email: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
       },
     },
     orderBy: {
@@ -122,30 +186,45 @@ export const getOrders = async () => {
   });
 };
 
-// Get order by ID
+// Get an order by ID.
 export const findOrderById = async (id: string) => {
   return prisma.order.findUnique({
-    where: { id },
+    where: {
+      id,
+    },
     include: {
       orderItems: true,
       merchant: {
-        select: { id: true, name: true, email: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
       },
       user: {
-        select: { id: true, name: true, email: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
       },
     },
   });
 };
 
-// Get orders belonging to a user
+// Get orders belonging to a user.
 export const getUserOrders = async (userId: string) => {
   return prisma.order.findMany({
-    where: { userId },
+    where: {
+      userId,
+    },
     include: {
       orderItems: true,
       merchant: {
-        select: { id: true, name: true },
+        select: {
+          id: true,
+          name: true,
+        },
       },
     },
     orderBy: {
@@ -154,14 +233,20 @@ export const getUserOrders = async (userId: string) => {
   });
 };
 
-// Get orders belonging to a merchant
+// Get orders belonging to a merchant.
 export const getMerchantOrders = async (merchantId: string) => {
   return prisma.order.findMany({
-    where: { merchantId },
+    where: {
+      merchantId,
+    },
     include: {
       orderItems: true,
       user: {
-        select: { id: true, name: true, email: true },
+        select: {
+          id: true,
+          name: true,
+          email: true,
+        },
       },
     },
     orderBy: {
@@ -170,23 +255,27 @@ export const getMerchantOrders = async (merchantId: string) => {
   });
 };
 
-// Update order status
+// Cancel an order, restore stock and decrement UserProduct quantities.
 export const cancelOrder = async (orderId: string) => {
   return prisma.$transaction(async (tx) => {
     const order = await tx.order.findUnique({
-      where: { id: orderId },
-      include: { orderItems: true },
+      where: {
+        id: orderId,
+      },
+      include: {
+        orderItems: true,
+      },
     });
 
     if (!order) {
-      throw new Error("Order not found");
+      throw new AppError("Order not found", 404);
     }
 
-    if (order.status === "CANCELLED") {
-      throw new Error("Order is already cancelled");
+    if (order.status !== "APPROVED") {
+      throw new AppError("Order is already cancelled or cannot be cancelled", 409);
     }
 
-    // Change order status only if it is still approved
+    // Only one concurrent cancellation can update this order.
     const result = await tx.order.updateMany({
       where: {
         id: orderId,
@@ -198,35 +287,79 @@ export const cancelOrder = async (orderId: string) => {
     });
 
     if (result.count !== 1) {
-      throw new Error("Order could not be cancelled");
+      throw new AppError(
+        "Order could not be cancelled because its status changed",
+        409,
+      );
     }
 
-    // Restore merchant stock and update user product quantities
+    // Restore stock and decrement the user's acquired quantities.
     for (const item of order.orderItems) {
-      const merchantProduct = await tx.merchantProduct.findUniqueOrThrow({
-        where: { id: item.merchantProductId },
-        select: { productId: true },
-      });
-
-      await tx.merchantProduct.update({
-        where: { id: item.merchantProductId },
-        data: {
-          stock: { increment: item.quantity },
+      const merchantProduct = await tx.merchantProduct.findUnique({
+        where: {
+          id: item.merchantProductId,
+        },
+        select: {
+          productId: true,
         },
       });
 
-      await tx.userProduct.update({
+      if (!merchantProduct) {
+        throw new AppError(
+          "A product listing associated with this order could not be found",
+          409,
+        );
+      }
+
+      const stockResult = await tx.merchantProduct.updateMany({
         where: {
-          userId_productId: {
-            userId: order.userId,
-            productId: merchantProduct.productId,
+          id: item.merchantProductId,
+        },
+        data: {
+          stock: {
+            increment: item.quantity,
+          },
+        },
+      });
+
+      if (stockResult.count !== 1) {
+        throw new AppError(
+          "Could not restore merchant stock",
+          409,
+        );
+      }
+
+      const userProductResult = await tx.userProduct.updateMany({
+        where: {
+          userId: order.userId,
+          productId: merchantProduct.productId,
+          quantity: {
+            gte: item.quantity,
           },
         },
         data: {
-          quantity: { decrement: item.quantity },
+          quantity: {
+            decrement: item.quantity,
+          },
         },
       });
+
+      if (userProductResult.count !== 1) {
+        throw new AppError(
+          "User product quantity is inconsistent; cancellation was rolled back",
+          409,
+        );
+      }
     }
-    return order;
+
+    // Return the updated order, not the old pre-cancellation object.
+    return tx.order.findUniqueOrThrow({
+      where: {
+        id: orderId,
+      },
+      include: {
+        orderItems: true,
+      },
+    });
   });
 };
