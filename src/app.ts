@@ -8,7 +8,6 @@ import userRoutes from "./modules/users/user.routes";
 import orderRoutes from "./modules/orders/order.routes";
 import merchantProductRoutes from "./modules/merchantProducts/merchant-product.routes";
 import { requestLogger } from "./middlewares/requestLogger";
-
 const app = express();
 app.use(express.json());
 app.use(requestLogger);
@@ -21,5 +20,4 @@ app.use("/api/orders", orderRoutes);
 app.use("/api/merchant-products", merchantProductRoutes);
 //this should be added in the last after registering all reoutes
 app.use(errorHandler);
-
 export default app;

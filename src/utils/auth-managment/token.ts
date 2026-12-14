@@ -57,7 +57,21 @@ export const generateRefreshToken = (
 };
 
 export const verifyToken = (token: string, secret: string) => {
-  return verify(token, secret);
+  try {
+    return verify(token, secret);
+  } catch (error) {
+    if (error instanceof Error) {
+      if (error.name === "TokenExpiredError") {
+        throw new AppError("Access token has expired", 401);
+      }
+
+      if (error.name === "JsonWebTokenError") {
+        throw new AppError("Invalid access token", 401);
+      }
+    }
+
+    throw error;
+  }
 };
 
 export const hashRefreshToken = (token: string) => {

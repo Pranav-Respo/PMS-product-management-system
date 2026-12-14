@@ -10,6 +10,7 @@ import {
 } from "./category.controllers";
 
 import { authenticate } from "../../middlewares/authenticate";
+import { activityLogger } from "../../middlewares/acctivityLogger";
 import { authorize } from "../../middlewares/authorize";
 import { AccountType } from "../../generated/prisma/enums";
 
@@ -27,6 +28,7 @@ router.patch("/:id", updateCategoryController);
 router.delete(
   "/:id",
   authenticate,
+  activityLogger,
   authorize(AccountType.ADMIN),
   deleteCategoryController,
 );

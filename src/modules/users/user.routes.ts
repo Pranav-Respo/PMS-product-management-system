@@ -11,8 +11,10 @@ import {
 import { authenticate } from "../../middlewares/authenticate";
 import { authorize } from "../../middlewares/authorize";
 import { AccountType } from "../../generated/prisma/client";
+import { activityLogger } from "../../middlewares/acctivityLogger";
+
 const router = Router();
-router.use(authenticate);
+router.use(authenticate,activityLogger);
 // Reusable role groups
 const userOnly = [AccountType.USER];
 const adminOnly = [AccountType.ADMIN];

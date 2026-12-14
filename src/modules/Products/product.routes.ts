@@ -12,6 +12,7 @@ import {
 import { authenticate } from "../../middlewares/authenticate";
 import { authorize } from "../../middlewares/authorize";
 import { AccountType } from "../../generated/prisma/enums";
+import { activityLogger } from "../../middlewares/acctivityLogger";
 
 const router = Router();
 
@@ -23,6 +24,7 @@ router.get("/:id", getProductByIdController);
 router.post(
   "/",
   authenticate,
+  activityLogger,
   authorize(AccountType.MERCHANT, AccountType.ADMIN),
   createProductController,
 );
@@ -31,6 +33,7 @@ router.post(
 router.patch(
   "/:id",
   authenticate,
+  activityLogger,
   authorize(AccountType.ADMIN),
   updateProductController,
 );

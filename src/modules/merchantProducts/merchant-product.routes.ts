@@ -11,12 +11,13 @@ import {
 } from "./merchant-product.controller";
 
 import { authenticate } from "../../middlewares/authenticate";
+import { activityLogger } from "../../middlewares/acctivityLogger";
 import { authorize } from "../../middlewares/authorize";
 import { AccountType } from "../../generated/prisma/client";
 
 const router = Router();
 
-router.use(authenticate);
+router.use(authenticate,activityLogger);
 
 const merchantOnly = [AccountType.MERCHANT];
 const merchantAndAdmin = [AccountType.MERCHANT, AccountType.ADMIN];

@@ -1,7 +1,6 @@
 import { Request, Response } from "express";
 import { catchAsync } from "../../utils/error-handling/catch-async";
 import { AppError } from "../../utils/error-handling/app-error";
-
 import {
   registerUser,
   registerMerchant,
@@ -16,7 +15,10 @@ export const registerUserController = catchAsync(
   async (req: Request, res: Response) => {
     const { name, email, password } = req.body;
     if (!name || !email || !password) {
-      throw new AppError("Name, email and password all the fields are required", 400);
+      throw new AppError(
+        "Name, email and password all the fields are required",
+        400,
+      );
     }
     const user = await registerUser(name, email, password);
     if (!user) {
@@ -34,7 +36,10 @@ export const registerMerchantController = catchAsync(
   async (req: Request, res: Response) => {
     const { name, email, password } = req.body;
     if (!name || !email || !password) {
-      throw new AppError("Name, email and password all fields are required", 400);
+      throw new AppError(
+        "Name, email and password all fields are required",
+        400,
+      );
     }
     const merchant = await registerMerchant(name, email, password);
     if (!merchant) {

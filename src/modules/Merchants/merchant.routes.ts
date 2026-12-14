@@ -11,18 +11,14 @@ import {
 import { authenticate } from "../../middlewares/authenticate";
 import { authorize } from "../../middlewares/authorize";
 import { AccountType } from "../../generated/prisma/client";
+import { activityLogger } from "../../middlewares/acctivityLogger";
 
 const router = Router();
 
-router.use(authenticate);
+router.use(authenticate,activityLogger);
 
 const adminOnly = [AccountType.ADMIN];
 const merchantOnly = [AccountType.MERCHANT];
-
-// Admin-only routes
-router.get("/", authorize(...adminOnly), getMerchantsHandler);
-router.get("/:id", authorize(...adminOnly), getMerchantByIdHandler);
-router.delete("/:id", authorize(...adminOnly), deleteMerchantHandler);
 
 // Merchant self-service routes
 router.get("/me", authorize(...merchantOnly), getMyMerchantHandler);
@@ -32,6 +28,13 @@ router.patch(
   authorize(...merchantOnly),
   updateMyMerchantPasswordHandler,
 );
+
+// Admin-only routes
+router.get("/", authorize(...adminOnly), getMerchantsHandler);
+router.get("/:id", authorize(...adminOnly), getMerchantByIdHandler);
+router.delete("/:id", authorize(...adminOnly), deleteMerchantHandler);
+
+
 
 export default router;
 
