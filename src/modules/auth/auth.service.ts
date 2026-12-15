@@ -115,6 +115,13 @@ export const loginAdmin = async (email: string, password: string) => {
   if (email !== adminEmail) {
     throw new AppError("Invalid credentials", 401);
   }
+  // console.log("Email matches:", email === adminEmail);
+  // console.log("Password received:", !!password);
+  // console.log("Hash loaded:", !!adminPasswordHash);
+  // console.log(
+  //   "Password matches:",
+  //   await comparePassword(password, adminPasswordHash),
+  // );
   const isPasswordValid = await comparePassword(password, adminPasswordHash);
 
   if (!isPasswordValid) {
