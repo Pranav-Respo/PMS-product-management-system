@@ -11,7 +11,12 @@ import {
 import { findCategoryById } from "../categories/category.repository";
 import type { TUpdateProductData } from "./product.types";
 import { AppError } from "../../utils/error-handling/app-error";
+import redisClient from "../../config/redis";
 
+const PRODUCTS_CACHE_KEY = "products:all";
+const CACHE_TTL = 300;
+
+// Check whether an error is a Prisma unique constraint error
 const isPrismaUniqueConstraintError = (error: unknown): boolean => {
   return (
     typeof error === "object" &&
@@ -21,8 +26,46 @@ const isPrismaUniqueConstraintError = (error: unknown): boolean => {
   );
 };
 
+// Delete cached products safely
+const invalidateProductsCache = async () => {
+  try {
+    await redisClient.del(PRODUCTS_CACHE_KEY);
+    console.log("Products cache invalidated");
+  } catch (error) {
+    console.error("Redis cache invalidation failed:", error);
+  }
+};
+
+// Get all products with Redis caching
 export const listProducts = async () => {
-  return getProducts();
+  try {
+    const cachedProducts = await redisClient.get(PRODUCTS_CACHE_KEY);
+
+    if (cachedProducts) {
+      console.log("Products cache hit");
+      return JSON.parse(cachedProducts);
+    }
+  } catch (error) {
+    console.error("Redis cache read failed:", error);
+  }
+
+  console.log("Products cache miss");
+
+  // PostgreSQL is the source of truth
+  const products = await getProducts();
+
+  // Try caching, but don't fail the API if Redis is unavailable
+  try {
+    await redisClient.set(
+      PRODUCTS_CACHE_KEY,
+      JSON.stringify(products),
+      { EX: CACHE_TTL },
+    );
+  } catch (error) {
+    console.error("Redis cache write failed:", error);
+  }
+
+  return products;
 };
 
 export const getProductById = async (id: string) => {
@@ -59,7 +102,11 @@ export const makeNewProduct = async (
   }
 
   try {
-    return await createProduct(name, categoryId, description);
+    const product = await createProduct(name, categoryId, description);
+
+    await invalidateProductsCache();
+
+    return product;
   } catch (error) {
     if (isPrismaUniqueConstraintError(error)) {
       throw new AppError(
@@ -102,7 +149,11 @@ export const updateExistingProduct = async (
   }
 
   try {
-    return await updateProduct(id, data);
+    const product = await updateProduct(id, data);
+
+    await invalidateProductsCache();
+
+    return product;
   } catch (error) {
     if (isPrismaUniqueConstraintError(error)) {
       throw new AppError(
@@ -118,5 +169,9 @@ export const updateExistingProduct = async (
 export const deleteProduct = async (id: string) => {
   await getProductById(id);
 
-  return deactivateProduct(id);
+  const product = await deactivateProduct(id);
+
+  await invalidateProductsCache();
+
+  return product;
 };

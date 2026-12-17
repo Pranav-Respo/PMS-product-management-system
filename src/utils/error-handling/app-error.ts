@@ -10,7 +10,7 @@ export class AppError extends Error{
         this.statusCode = statusCode ?? 500;
         this.status = `${this.statusCode}`.startsWith('4')?"fail":"error";
         this.isOperational = true;
-        //need to implement logging later
+        // Todo: need to implement logging later
     }
 }
 

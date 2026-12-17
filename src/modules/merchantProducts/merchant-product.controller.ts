@@ -188,7 +188,7 @@ export const updateMerchantProductHandler = catchAsync(
       status: "success",
       data: listing,
     });
-  },
+  }, 'updateMerchantProductHandler'
 );
 
 export const deleteMerchantProductHandler = catchAsync(

@@ -1,11 +1,17 @@
 import type { RequestHandler } from "express";
+import appLogger from "../logging/logger";
 
 export const catchAsync = <P = Record<string, string>>(
   fn: RequestHandler<P>,
+  name?: string,
 ): RequestHandler<P> => {
   return (req, res, next) => {
-    Promise.resolve(fn(req, res, next)).catch(next);
-  
+    Promise.resolve(fn(req, res, next)).catch(() => {
+      if (name) {
+        appLogger.debug(`Unexpected error in ${name}`);
+      }
+      next();
+    });
   };
 };
 // a breif note about what this fuction is and why it exists
