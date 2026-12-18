@@ -1,8 +1,6 @@
 
 import express from "express";
 import swaggerUi from "swagger-ui-express";
-import swaggerSpec from "./config/swaggerConfig";
-
 import { errorHandler } from "./middlewares/errorHandler";
 import { requestLogger } from "./middlewares/requestLogger";
 import {
@@ -20,6 +18,7 @@ import merchantProductRoutes from "./modules/merchantProducts/merchant-product.r
 
 const app = express();
 
+// Parse incoming JSON requests
 app.use(express.json());
 
 // Request logging
@@ -28,10 +27,10 @@ app.use(requestLogger);
 // General API rate limiting
 app.use("/api", generalLimiter);
 
-// Stricter rate limiting for authentication
+// Stricter rate limiting for authentication APIs
 app.use("/api/auth", authLimiter);
 
-// API routes
+// Register API routes
 app.use("/api/auth", authRoutes);
 app.use("/api/products", productsRouter);
 app.use("/api/categories", categoryRouter);
@@ -40,10 +39,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/orders", orderRoutes);
 app.use("/api/merchant-products", merchantProductRoutes);
 
-// Swagger documentation
-app.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerSpec));
-
-// Global error handler (always last)
+// Global error handler (keep last)
 app.use(errorHandler);
 
 export default app;

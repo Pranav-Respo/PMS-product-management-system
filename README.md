@@ -551,13 +551,3 @@ npx tsc --noEmit
 APIs are tested using a VS Code REST Client collection, covering authentication, user and merchant management, products, categories, orders, authorization, and validation.
 
 **Background Email Job Testing:** Redis, the Express server, and the email worker are started separately. An order is placed to verify that the email job is queued, processed by the worker, and delivered to the configured notification inbox.
-------------------------------------------------------------------------
-## API Documentation (Swagger)
-
-Interactive API documentation is available through Swagger UI.
-
-Start the Express server and open:
-
-`http://localhost:8000/api-docs`
-
-Swagger UI allows you to explore API endpoints, view request and response formats, authorize using JWT access tokens, and test APIs directly from the browser.

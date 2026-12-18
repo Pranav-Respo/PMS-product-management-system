@@ -18,6 +18,19 @@ const router = Router();
 
 // Anyone can view products.
 router.get("/", getProductsController);
+/**
+ * @swagger
+ * /api/products:
+ *   get:
+ *     summary: Get all products
+ *     tags:
+ *       - Products
+ *     responses:
+ *       200:
+ *         description: Products retrieved successfully
+ *       500:
+ *         description: Internal server error
+ */
 router.get("/:id", getProductByIdController);
 
 // Merchants and Admins can create products.
