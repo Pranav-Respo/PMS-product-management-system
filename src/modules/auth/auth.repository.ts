@@ -3,15 +3,15 @@ import type { AccountType } from "../../generated/prisma/client";
 
 export const createRefreshToken = async (
   tokenHash: string,
-  accountId: string,
-  accountType: AccountType,
+  userId: string | null,
+  merchantId: string | null,
   expiresAt: Date,
 ) => {
   return prisma.refreshToken.create({
     data: {
       tokenHash,
-      accountId,
-      accountType,
+      userId,
+      merchantId,
       expiresAt,
     },
   });

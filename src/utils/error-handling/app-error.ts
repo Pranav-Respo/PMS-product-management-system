@@ -11,6 +11,7 @@ export class AppError extends Error{
         this.status = `${this.statusCode}`.startsWith('4')?"fail":"error";
         this.isOperational = true;
         // Todo: need to implement logging later
+        console.log('here app error');
     }
 }
 

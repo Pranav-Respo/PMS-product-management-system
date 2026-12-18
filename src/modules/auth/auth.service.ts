@@ -67,7 +67,7 @@ export const loginUser = async (email: string, password: string) => {
   const refreshToken = generateRefreshToken(user.id, AccountType.USER);
   const hashedToken = hashRefreshToken(refreshToken);
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  await createRefreshToken(hashedToken, user.id, AccountType.USER, expiresAt);
+  await createRefreshToken(hashedToken, user.id,null, expiresAt);
   return {
     accessToken,
     refreshToken,
@@ -95,8 +95,8 @@ export const loginMerchant = async (email: string, password: string) => {
   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
   await createRefreshToken(
     hashedToken,
+    null,
     merchant.id,
-    AccountType.MERCHANT,
     expiresAt,
   );
   return {
@@ -105,44 +105,44 @@ export const loginMerchant = async (email: string, password: string) => {
   };
 };
 
-export const loginAdmin = async (email: string, password: string) => {
-  const adminEmail = process.env.ADMIN_EMAIL;
-  const adminPasswordHash = process.env.ADMIN_PASSWORD_HASH;
+// export const loginAdmin = async (email: string, password: string) => {
+//   const adminEmail = process.env.ADMIN_EMAIL;
+//   const adminPasswordHash = process.env.ADMIN_PASSWORD_HASH;
 
-  if (!adminEmail || !adminPasswordHash) {
-    throw new AppError("Admin credentials are not configured", 500);
-  }
-  if (email !== adminEmail) {
-    throw new AppError("Invalid credentials", 401);
-  }
-  // console.log("Email matches:", email === adminEmail);
-  // console.log("Password received:", !!password);
-  // console.log("Hash loaded:", !!adminPasswordHash);
-  // console.log(
-  //   "Password matches:",
-  //   await comparePassword(password, adminPasswordHash),
-  // );
-  const isPasswordValid = await comparePassword(password, adminPasswordHash);
+//   if (!adminEmail || !adminPasswordHash) {
+//     throw new AppError("Admin credentials are not configured", 500);
+//   }
+//   if (email !== adminEmail) {
+//     throw new AppError("Invalid credentials", 401);
+//   }
+//   // console.log("Email matches:", email === adminEmail);
+//   // console.log("Password received:", !!password);
+//   // console.log("Hash loaded:", !!adminPasswordHash);
+//   // console.log(
+//   //   "Password matches:",
+//   //   await comparePassword(password, adminPasswordHash),
+//   // );
+//   const isPasswordValid = await comparePassword(password, adminPasswordHash);
 
-  if (!isPasswordValid) {
-    throw new AppError("Invalid credentials", 401);
-  }
-  const accountId = "admin";
-  const accessToken = generateAccessToken(accountId, AccountType.ADMIN);
-  const refreshToken = generateRefreshToken(accountId, AccountType.ADMIN);
-  const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-  const hashedToken = hashRefreshToken(refreshToken);
-  await createRefreshToken(
-    hashedToken,
-    accountId,
-    AccountType.ADMIN,
-    expiresAt,
-  );
-  return {
-    accessToken,
-    refreshToken,
-  };
-};
+//   if (!isPasswordValid) {
+//     throw new AppError("Invalid credentials", 401);
+//   }
+//   const accountId = "admin";
+//   const accessToken = generateAccessToken(accountId, AccountType.ADMIN);
+//   const refreshToken = generateRefreshToken(accountId, AccountType.ADMIN);
+//   const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+//   const hashedToken = hashRefreshToken(refreshToken);
+//   // await createRefreshToken(
+//   //   hashedToken,
+//   //   accountId,
+//   //   AccountType.ADMIN,
+//   //   expiresAt,
+//   // );
+//   return {
+//     accessToken,
+//     refreshToken,
+//   };
+// };
 
 export const refreshSession = async (refreshToken: string) => {
   // it synchronously verifies tokenn with the help of a secret and returns a decoded info from the token
@@ -168,14 +168,21 @@ export const refreshSession = async (refreshToken: string) => {
   const hashedToken = hashRefreshToken(refreshToken);
 
   const storedToken = await findRefreshToken(hashedToken);
-
   // we need to verify wether the fetched record matches with tgeh given details to find legitimacy of the request
+  if (!storedToken) {
+    throw new AppError("Invalid refresh token", 401);
+  }
+
+  const derivedAccountType = storedToken.userId
+    ? AccountType.USER
+    : AccountType.MERCHANT;
+
+  const storedAccountId = storedToken.userId ?? storedToken.merchantId;
   if (
     !storedToken ||
     storedToken.revokedAt ||
     storedToken.expiresAt <= new Date() ||
-    storedToken.accountId !== accountId ||
-    storedToken.accountType !== accountType
+    storedAccountId !== accountId || derivedAccountType !== accountType
   ) {
     throw new AppError("Invalid or expired refresh token", 401);
   }
@@ -211,8 +218,8 @@ export const refreshSession = async (refreshToken: string) => {
     await tx.refreshToken.create({
       data: {
         tokenHash: newHashedToken,
-        accountId,
-        accountType,
+        userId:storedToken.userId,
+        merchantId:storedToken.merchantId,
         expiresAt,
       },
     });

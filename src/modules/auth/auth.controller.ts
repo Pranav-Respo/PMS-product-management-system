@@ -6,7 +6,6 @@ import {
   registerMerchant,
   loginUser,
   loginMerchant,
-  loginAdmin,
   refreshSession,
   logout,
 } from "./auth.service";
@@ -22,8 +21,10 @@ export const registerUserController = catchAsync(
     }
     const user = await registerUser(name, email, password);
     if (!user) {
+      console.log('here3');
       throw new AppError("User with this email already exists", 409);
     }
+    console.log('here2');
     const { passwordHash, ...userData } = user;
     res.status(201).json({
       message: "User registered successfully",
@@ -81,19 +82,19 @@ export const loginMerchantController = catchAsync(
   },
 );
 
-export const loginAdminController = catchAsync(
-  async (req: Request, res: Response) => {
-    const { email, password } = req.body;
-    if (!email || !password) {
-      throw new AppError("Email and password are required", 400);
-    }
-    const tokens = await loginAdmin(email, password);
-    res.status(200).json({
-      message: "Admin login successful",
-      data: tokens,
-    });
-  },
-);
+// export const loginAdminController = catchAsync(
+//   async (req: Request, res: Response) => {
+//     const { email, password } = req.body;
+//     if (!email || !password) {
+//       throw new AppError("Email and password are required", 400);
+//     }
+//     const tokens = await loginAdmin(email, password);
+//     res.status(200).json({
+//       message: "Admin login successful",
+//       data: tokens,
+//     });
+//   },
+// );
 
 export const refreshSessionController = catchAsync(
   async (req: Request, res: Response) => {

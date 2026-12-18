@@ -1,4 +1,3 @@
-
 import prisma from "../../config/database";
 import type { Prisma } from "../../generated/prisma/client";
 import { AppError } from "../../utils/error-handling/app-error";
@@ -120,7 +119,30 @@ export const createOrder = async (
         },
       },
       include: {
-        orderItems: true,
+        orderItems: {
+          include: {
+            merchantProduct: {
+              include: {
+                product: {
+                  select: {
+                    name: true,
+                  },
+                },
+              },
+            },
+          },
+        },
+        merchant: {
+          select: {
+            name: true,
+          },
+        },
+        user: {
+          select: {
+            name: true,
+            email: true,
+          },
+        },
       },
     });
 
@@ -272,7 +294,10 @@ export const cancelOrder = async (orderId: string) => {
     }
 
     if (order.status !== "APPROVED") {
-      throw new AppError("Order is already cancelled or cannot be cancelled", 409);
+      throw new AppError(
+        "Order is already cancelled or cannot be cancelled",
+        409,
+      );
     }
 
     // Only one concurrent cancellation can update this order.
@@ -323,10 +348,7 @@ export const cancelOrder = async (orderId: string) => {
       });
 
       if (stockResult.count !== 1) {
-        throw new AppError(
-          "Could not restore merchant stock",
-          409,
-        );
+        throw new AppError("Could not restore merchant stock", 409);
       }
 
       const userProductResult = await tx.userProduct.updateMany({

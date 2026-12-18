@@ -6,11 +6,11 @@ export const catchAsync = <P = Record<string, string>>(
   name?: string,
 ): RequestHandler<P> => {
   return (req, res, next) => {
-    Promise.resolve(fn(req, res, next)).catch(() => {
+    Promise.resolve(fn(req, res, next)).catch((err) => {
       if (name) {
         appLogger.debug(`Unexpected error in ${name}`);
       }
-      next();
+      next(err);
     });
   };
 };

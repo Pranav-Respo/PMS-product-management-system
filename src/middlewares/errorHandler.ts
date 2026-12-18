@@ -9,6 +9,7 @@ import logger from "../utils/logging/logger";
 // ErrorRequestHandler is a typescript type by express for errorhandling middleware
 
 export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
+  console.log('here5er');
   const statusCode = err.statusCode || 500;
   const message = err.message || "something went wrong";
   const logData = {

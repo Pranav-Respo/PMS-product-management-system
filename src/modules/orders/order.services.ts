@@ -1,6 +1,6 @@
 
 import { Prisma } from "../../generated/prisma/client";
-
+import addOrderPlacedEmailJob  from "../../jobs/producer/emailProducer";
 import {
   findActiveMerchant,
   findMerchantProducts,
@@ -14,6 +14,7 @@ import {
 
 import type { TCreateOrder } from "./order.types";
 import { AppError } from "../../utils/error-handling/app-error";
+import { create } from "node:vfs";
 
 export const placeOrder = async (
   userId: string,
@@ -121,12 +122,43 @@ export const placeOrder = async (
     };
   });
 
-  return createOrder(
-    userId,
-    merchantId,
-    totalAmount,
-    orderItems,
-  );
+ const order = await createOrder(
+  userId,
+  merchantId,
+  totalAmount,
+  orderItems,
+);
+
+try {
+  const emailText = [
+    "A new order has been successfully placed!",
+    "",
+    `Order ID: ${order.id}`,
+    `Customer: ${order.user.name}`,
+    `Customer Email: ${order.user.email}`,
+    `Merchant: ${order.merchant.name}`,
+    `Order Status: ${order.status}`,
+    "",
+    "Order Items:",
+    ...order.orderItems.map(
+      (item) =>
+        `- ${item.merchantProduct.product.name} | Quantity: ${item.quantity} | Unit Price: ${item.unitPrice}`,
+    ),
+    "",
+    `Total Amount: ${order.totalAmount}`,
+  ].join("\n");
+
+  await addOrderPlacedEmailJob({
+    to: process.env.ORDER_NOTIFICATION_EMAIL!,
+    subject: `New Order Placed - ${order.id}`,
+    text: emailText,
+  });
+
+} catch (error) {
+  console.error("Failed to enqueue order confirmation email:", error);
+}
+
+return order;
 };
 
 export const listOrders = async () => {
